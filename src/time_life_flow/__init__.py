@@ -1,6 +1,5 @@
 """Launch the local Windows application."""
 
-import os
 from pathlib import Path
 import sqlite3
 import sys
@@ -9,6 +8,7 @@ import tkinter as tk
 from .store import Store
 from .ui import App
 from .display import enable_windows_dpi_awareness
+from .paths import data_directory
 
 
 def set_window_icons(root, icon):
@@ -78,11 +78,9 @@ def main() -> None:
     root = tk.Tk()
     root.withdraw()
     icon = Path(__file__).with_name("time-life-flow.ico")
-    data_dir = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Time Life Flow"
+    data_dir = data_directory()
     store = None
     try:
-        if icon.is_file():
-            root.iconbitmap(default=str(icon))
         store = Store(data_dir / "data.sqlite3")
         App(root, store, icon)
     except (OSError, sqlite3.Error, ValueError, tk.TclError) as error:

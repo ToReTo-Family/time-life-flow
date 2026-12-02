@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Time Life Flow
+Comment=Offline planner and personal budget
+Exec=time-life-flow
+Icon=time-life-flow
+Terminal=false
+Categories=Office;

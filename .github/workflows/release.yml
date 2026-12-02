@@ -1,0 +1,103 @@
+name: Build and publish installers
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $version = python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag must match pyproject.toml" }
+          python -m pip install . 'pyinstaller==6.22.3'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name TimeLifeFlow --paths src --distpath build/frozen --workpath build/pyinstaller --specpath build --icon src/time_life_flow/time-life-flow.ico --add-data 'src/time_life_flow/time-life-flow.ico:time_life_flow' --add-data 'src/time_life_flow/fonts:time_life_flow/fonts' launch.pyw
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (-not (Test-Path $compiler)) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          & $compiler "/DAppVersion=$version" packaging/windows/setup.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify install and first run on Windows
+        shell: pwsh
+        run: |
+          $installDir = Join-Path $env:RUNNER_TEMP 'flow-installed'
+          $installer = Start-Process ./dist/TimeLifeFlow-Setup-x64.exe -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART', "/DIR=`"$installDir`"") -WindowStyle Hidden -Wait -PassThru
+          if ($installer.ExitCode) { throw "Installer exit code $($installer.ExitCode)" }
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'flow-fresh-user'
+          $process = Start-Process (Join-Path $installDir 'TimeLifeFlow.exe') -WindowStyle Hidden -PassThru
+          try {
+            python packaging/check_first_run.py (Join-Path $env:LOCALAPPDATA 'Time Life Flow/data.sqlite3')
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $process.Refresh()
+            if ($process.HasExited) { throw 'Installed app exited unexpectedly' }
+          } finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/TimeLifeFlow-Setup-x64.exe
+          if-no-files-found: error
+
+  debian:
+    runs-on: ubuntu-24.04
+    container: debian:12
+    steps:
+      - name: Set up Debian build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git python3-pil xvfb xauth xdotool
+      - uses: actions/checkout@v5
+      - name: Build and verify Debian package
+        shell: bash
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          test "$GITHUB_REF_NAME" = "v$version"
+          bash packaging/debian/build.sh "$version"
+          apt-get install -y --no-install-recommends ./dist/time-life-flow.deb
+          export XDG_DATA_HOME="$(mktemp -d)"
+          xvfb-run -a bash -e -c '
+            time-life-flow &
+            app_pid=$!
+            trap "kill $app_pid 2>/dev/null || true" EXIT
+            python3 packaging/check_first_run.py "$XDG_DATA_HOME/time-life-flow/data.sqlite3"
+            timeout 15s xdotool search --sync --onlyvisible --name "Time Life Flow — Вход"
+            kill -0 "$app_pid"
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debian-installer
+          path: dist/time-life-flow.deb
+          if-no-files-found: error
+
+  publish:
+    runs-on: ubuntu-24.04
+    needs: [windows, debian]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-installer'
+          path: release
+          merge-multiple: true
+      - name: Publish both installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" +            release/TimeLifeFlow-Setup-x64.exe +            release/time-life-flow.deb +            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --latest

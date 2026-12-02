@@ -7,6 +7,7 @@ from io import BytesIO
 from pathlib import Path
 import re
 import sqlite3
+import sys
 from time import monotonic
 import tkinter as tk
 from tkinter import ttk
@@ -445,7 +446,7 @@ class App:
         width, height = self.display.window_size()
         root.geometry(f"{width}x{height}")
         root.resizable(True, True)
-        if icon.is_file():
+        if sys.platform == "win32" and icon.is_file():
             root.iconbitmap(str(icon))
         self.apply_theme()
         self.card_title = tkfont.Font(root=root, family="Segoe UI", size=10)
