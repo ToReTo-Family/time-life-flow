@@ -1,0 +1,19 @@
+[project]
+name = "time-life-flow"
+version = "0.1.0"
+description = "Offline Windows calendar and personal budget"
+readme = "README.md"
+authors = [
+    { name = "ToReTo-Family", email = "Sariandor@mail.ru" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pillow>=13.0.0",
+]
+
+[project.gui-scripts]
+time-life-flow = "time_life_flow:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"

@@ -1,0 +1,43 @@
+# Python and build output
+__pycache__/
+*.py[cod]
+/build/
+/dist/
+/wheels/
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local configuration and editor files
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+
+# Local profile, database, backups and session marker
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.session
+
+# Personal plans, exports and scripts tied to a local calendar
+/planning/
+/tools/adjust_nov26.py
+/tools/plan_december.py
+/tools/rebalance_nov26.py
+/tools/rebalance_nov28.py
+/tools/revise_december.py
+/tools/update_coursework.py
+/tools/create_day_plan.ps1
+/tools/build_day_docx.ps1
+/tools/day*_content.txt
